@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app-resiliente-deployment
+  labels:
+    app: app-resiliente
+spec:
+  # Mantiene 3 copias activas para Alta Disponibilidad
+  replicas: 3
+  selector:
+    matchLabels:
+      app: app-resiliente
+  template:
+    metadata:
+      labels:
+        app: app-resiliente
+    spec:
+      containers:
+        - name: app-resiliente-container
+          image: app-resiliente-k8s:1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5000
+          # Liveness Probe: Si /health falla, Kubernetes reinicia el contenedor automáticamente
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          # Readiness Probe: Solo envía tráfico si el contenedor está listo
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 5000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: app-resiliente-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: app-resiliente
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: 5000
